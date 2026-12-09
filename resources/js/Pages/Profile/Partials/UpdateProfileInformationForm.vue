@@ -22,6 +22,9 @@ const photoInput = ref(null);
 const form = useForm({
     name: user.name,
     email: user.email,
+});
+
+const photoForm = useForm({
     profile_photo: null,
 });
 
@@ -34,7 +37,7 @@ const updatePhotoPreview = () => {
     
     if (!photo) return;
     
-    form.profile_photo = photo;
+    photoForm.profile_photo = photo;
     
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -43,41 +46,38 @@ const updatePhotoPreview = () => {
     reader.readAsDataURL(photo);
 };
 
+const uploadProfilePhoto = () => {
+    if (!photoForm.profile_photo) return;
+
+    photoForm.post(route('profile.photo.update'), {
+        preserveScroll: true,
+        forceFormData: true,
+        onSuccess: (page) => {
+            photoPreview.value = page.props.auth.user.profile_photo_url;
+            photoForm.reset();
+            photoInput.value.value = '';
+        },
+    });
+};
+
 const deleteProfilePhoto = () => {
     if (confirm('Apakah Anda yakin ingin menghapus foto profil?')) {
-        form.delete(route('profile.photo.destroy'), {
+        photoForm.delete(route('profile.photo.destroy'), {
             preserveScroll: true,
             onSuccess: () => {
                 photoPreview.value = null;
-                form.profile_photo = null;
+                photoForm.reset();
+                photoInput.value.value = '';
             },
         });
     }
 };
 
 const submitForm = () => {
-    if (form.profile_photo) {
-        form.post(route('profile.photo.update'), {
-            preserveScroll: true,
-            forceFormData: true,
-            onSuccess: () => {
-                form.profile_photo = null;
-                form.clearErrors();
-                // Reload page to get updated auth user with new photo URL
-                setTimeout(() => {
-                    window.location.reload();
-                }, 500);
-            },
-            onError: () => {
-                console.error('Photo upload error:', form.errors);
-            },
-        });
-    } else {
-        form.patch(route('profile.update'), {
-            preserveScroll: true,
-            onSuccess: () => form.clearErrors(),
-        });
-    }
+    form.patch(route('profile.update'), {
+        preserveScroll: true,
+        onSuccess: () => form.clearErrors(),
+    });
 };
 </script>
 
@@ -140,7 +140,7 @@ const submitForm = () => {
                     <div>
                         <h4 class="text-sm font-semibold text-gray-800">Upload foto baru</h4>
                         <p class="text-xs text-gray-500 mt-1">
-                            Format JPG, PNG atau GIF. Maksimal ukuran 2MB.
+                            Format JPG, PNG, GIF, atau WebP. Maksimal 2MB. Pilih file lalu tekan Simpan Foto.
                         </p>
                     </div>
                     
@@ -154,6 +154,16 @@ const submitForm = () => {
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                             </svg>
                             Pilih Foto
+                        </button>
+
+                        <button
+                            v-if="photoForm.profile_photo"
+                            type="button"
+                            @click="uploadProfilePhoto"
+                            :disabled="photoForm.processing"
+                            class="inline-flex items-center gap-2 px-5 py-2.5 bg-orange-600 rounded-xl text-sm font-semibold text-white hover:bg-orange-700 transition-all shadow-sm active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            {{ photoForm.processing ? 'Menyimpan Foto...' : 'Simpan Foto' }}
                         </button>
                         
                         <button 
@@ -173,11 +183,11 @@ const submitForm = () => {
                         ref="photoInput" 
                         type="file" 
                         class="hidden"
-                        accept="image/*"
+                        accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp"
                         @change="updatePhotoPreview"
                     >
                     
-                    <InputError :message="form.errors.profile_photo" class="mt-2" />
+                    <InputError :message="photoForm.errors.profile_photo" class="mt-2" />
                 </div>
             </div>
         </div>

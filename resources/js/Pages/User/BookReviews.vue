@@ -106,6 +106,12 @@
                 <div class="flex-1 min-w-0">
                   <span class="font-bold text-slate-900 mr-1.5 hover:underline cursor-pointer">{{ comment.user.name }}</span>
                   <span class="text-slate-900 font-normal leading-normal">{{ comment.comment }}</span>
+                  <img
+                    v-if="comment.image_path && comment.image_url"
+                    :src="comment.image_url"
+                    :alt="`Gambar balasan dari ${comment.user.name}`"
+                    class="mt-2 max-h-48 max-w-full rounded-lg border border-slate-200 object-contain"
+                  />
                 </div>
               </div>
               
@@ -145,7 +151,7 @@
         
         <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between shrink-0">
           <span class="text-sm font-bold text-slate-900">Balas Ulasan</span>
-          <button @click="showCommentModal = false" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-900 transition">
+          <button @click="closeCommentModal" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-900 transition">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
             </svg>
@@ -191,17 +197,19 @@
                   <span class="text-[11px] text-slate-700 bg-slate-100 border border-slate-200 pl-2 pr-8 py-1 rounded-md max-w-xs truncate block">
                     File: {{ commentForm.image.name }}
                   </span>
-                  <button type="button" @click="commentForm.image = null" class="absolute right-1.5 top-1 text-slate-400 hover:text-slate-900 font-bold text-xs">
+                  <button type="button" @click="clearCommentImage" class="absolute right-1.5 top-1 text-slate-400 hover:text-slate-900 font-bold text-xs">
                     ✕
                   </button>
                 </div>
+                <img v-if="commentImagePreview" :src="commentImagePreview" alt="Pratinjau gambar balasan" class="mb-3 max-h-48 rounded-lg border border-slate-200 object-contain">
+                <p v-if="commentError" class="mb-2 text-xs font-semibold text-rose-600" role="alert">{{ commentError }}</p>
 
                 <div class="flex items-center justify-between pt-2 border-t border-slate-100 mt-1">
                   <label class="cursor-pointer text-slate-500 hover:text-orange-500 transition p-1.5 rounded-full hover:bg-slate-100">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                     </svg>
-                    <input type="file" @change="handleImageUpload" accept="image/*" class="hidden" />
+                    <input ref="commentImageInput" type="file" @change="handleImageUpload" accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp" class="hidden" />
                   </label>
 
                   <button
@@ -256,6 +264,7 @@
 import { onMounted, ref, computed } from 'vue';
 import { Link, usePage, router } from '@inertiajs/vue3';
 import Swal from 'sweetalert2';
+import axios from 'axios';
 
 const props = defineProps({
   book: Object,
@@ -268,6 +277,9 @@ const authUser = computed(() => page.props.auth?.user);
 
 const showCommentModal = ref(false);
 const selectedReview = ref(null);
+const commentError = ref('');
+const commentImagePreview = ref(null);
+const commentImageInput = ref(null);
 const commentForm = ref({
   comment: '',
   image: null,
@@ -340,49 +352,85 @@ function openCommentModal(review) {
   selectedReview.value = review;
   showCommentModal.value = true;
   commentForm.value = { comment: '', image: null, uploading: false };
+  commentError.value = '';
+  commentImagePreview.value = null;
+  if (commentImageInput.value) commentImageInput.value.value = '';
+}
+
+function closeCommentModal() {
+  showCommentModal.value = false;
+  commentForm.value = { comment: '', image: null, uploading: false };
+  commentError.value = '';
+  commentImagePreview.value = null;
+  if (commentImageInput.value) commentImageInput.value.value = '';
 }
 
 function handleImageUpload(e) {
-  commentForm.value.image = e.target.files[0];
+  const image = e.target.files?.[0] || null;
+  commentError.value = '';
+
+  if (!image) return;
+  if (image.size > 2 * 1024 * 1024) {
+    commentForm.value.image = null;
+    commentImagePreview.value = null;
+    commentError.value = 'Ukuran gambar balasan maksimal 2MB.';
+    e.target.value = '';
+    return;
+  }
+
+  commentForm.value.image = image;
+  const reader = new FileReader();
+  reader.onload = () => {
+    commentImagePreview.value = reader.result;
+  };
+  reader.readAsDataURL(image);
 }
 
-function submitComment() {
+function clearCommentImage() {
+  commentForm.value.image = null;
+  commentImagePreview.value = null;
+  if (commentImageInput.value) commentImageInput.value.value = '';
+}
+
+async function submitComment() {
   if (!commentForm.value.comment.trim()) return;
 
   commentForm.value.uploading = true;
+  commentError.value = '';
   const formData = new FormData();
   formData.append('comment', commentForm.value.comment);
   if (commentForm.value.image) {
     formData.append('image', commentForm.value.image);
   }
 
-  fetch(route('reviews.comment.store', selectedReview.value.id), {
-    method: 'POST',
-    headers: {
-      'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content,
-      'Accept': 'application/json',
-    },
-    body: formData,
-  })
-  .then(res => res.json())
-  .then(data => {
-    if (data.success) {
-      const newComment = data.comment;
-      
-      const targetReview = props.reviews.data.find(item => item.id === selectedReview.value.id);
-      if (targetReview) {
-        targetReview.comments = [newComment, ...(targetReview.comments || [])];
-        targetReview.comments_count = data.comments_count;
-        selectedReview.value = targetReview;
-      }
+  try {
+    const { data } = await axios.post(route('reviews.comment.store', selectedReview.value.id), formData, {
+      headers: { Accept: 'application/json' },
+    });
 
-      commentForm.value = { comment: '', image: null, uploading: false };
+    if (!data.success || !data.comment) {
+      throw new Error('Balasan tidak berhasil disimpan.');
     }
-  })
-  .catch(err => console.error(err))
-  .finally(() => {
+
+    const targetReview = props.reviews.data.find(item => item.id === selectedReview.value.id);
+    if (targetReview) {
+      targetReview.comments = [data.comment, ...(targetReview.comments || [])];
+      targetReview.comments_count = data.comments_count;
+      selectedReview.value = targetReview;
+    }
+
+    commentForm.value = { comment: '', image: null, uploading: false };
+    commentImagePreview.value = null;
+    if (commentImageInput.value) commentImageInput.value.value = '';
+  } catch (error) {
+    const validationErrors = error.response?.data?.errors;
+    commentError.value = validationErrors
+      ? Object.values(validationErrors).flat()[0]
+      : error.response?.data?.message || error.message || 'Balasan gagal dikirim. Silakan coba lagi.';
+    if (!error.response) console.error(error);
+  } finally {
     commentForm.value.uploading = false;
-  });
+  }
 }
 
 function deleteComment(commentId) {

@@ -26,7 +26,9 @@ class BookQueueController extends Controller
 
         // Check if user is already in queue
         if (BookQueue::isUserInQueue($user->id, $book->id)) {
-            return back()->with('error', 'Anda sudah berada dalam antrian untuk buku ini');
+            return back()->withErrors([
+                'queue' => 'Anda sudah berada dalam antrean untuk buku ini.',
+            ]);
         }
 
         // Check if user already has an active borrow of this book
@@ -36,7 +38,9 @@ class BookQueueController extends Controller
             ->exists();
 
         if ($existingBorrow) {
-            return back()->with('error', 'Anda sudah meminjam buku ini');
+            return back()->withErrors([
+                'queue' => 'Anda sudah memiliki peminjaman aktif untuk buku ini.',
+            ]);
         }
 
         // Get next position in queue

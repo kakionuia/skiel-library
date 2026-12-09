@@ -24,9 +24,7 @@ class ScanBorrowController extends Controller
             'barcode_code' => ['required', 'string', 'max:255'],
         ]);
 
-        $book = Book::where('barcode_code', trim($validated['barcode_code']))
-            ->where('status', 'approved')
-            ->first();
+        $book = $this->findApprovedBook($validated['barcode_code']);
 
         if (!$book) {
             return response()->json([
@@ -66,9 +64,7 @@ class ScanBorrowController extends Controller
             ], 422);
         }
 
-        $book = Book::where('barcode_code', trim($validated['barcode_code']))
-            ->where('status', 'approved')
-            ->first();
+        $book = $this->findApprovedBook($validated['barcode_code']);
 
         if (!$book) {
             return response()->json([
@@ -139,5 +135,29 @@ class ScanBorrowController extends Controller
             'available_quantity' => (int) $book->calculated_available_quantity,
             'cover_image' => $book->cover_image ? asset('storage/' . $book->cover_image) : null,
         ];
+    }
+
+    private function findApprovedBook(string $code): ?Book
+    {
+        $code = trim($code);
+        $normalizedCode = strtoupper(str_replace(['-', ' ', '.', '/'], '', $code));
+
+        return Book::query()
+            ->where('status', 'approved')
+            ->where(function ($query) use ($code, $normalizedCode) {
+                $query->where('barcode_code', $code)
+                    ->orWhere('isbn', $code);
+
+                if ($normalizedCode !== '') {
+                    $query->orWhereRaw(
+                        "REPLACE(REPLACE(REPLACE(REPLACE(UPPER(barcode_code), '-', ''), ' ', ''), '.', ''), '/', '') = ?",
+                        [$normalizedCode]
+                    )->orWhereRaw(
+                        "REPLACE(REPLACE(REPLACE(REPLACE(UPPER(isbn), '-', ''), ' ', ''), '.', ''), '/', '') = ?",
+                        [$normalizedCode]
+                    );
+                }
+            })
+            ->first();
     }
 }

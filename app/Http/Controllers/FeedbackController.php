@@ -15,7 +15,9 @@ class FeedbackController extends Controller
      */
     public function show()
     {
-        return Inertia::render('FeedbackForm');
+        return Inertia::render('FeedbackForm', [
+            'successMessage' => session('success'),
+        ]);
     }
 
     /**
@@ -29,7 +31,6 @@ class FeedbackController extends Controller
             'message' => 'required|string|max:5000',
         ]);
 
-        // Get user ID if authenticated, otherwise use null
         $userId = Auth::id();
 
         if ($validated['feedback_type'] === 'suggestion') {
@@ -47,7 +48,8 @@ class FeedbackController extends Controller
             ]);
         }
 
-        // Return redirect to home page
-        return redirect(route('home'))->with('success', 'Feedback Anda telah terkirim. Terima kasih!');
+        return redirect()
+            ->route('feedback.show')
+            ->with('success', 'Feedback Anda berhasil dikirim. Terima kasih!');
     }
 }

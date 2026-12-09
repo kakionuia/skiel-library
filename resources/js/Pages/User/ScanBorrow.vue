@@ -23,15 +23,33 @@
               <p class="text-[10px] font-black uppercase tracking-[0.22em] text-orange-300">Pemindai Barcode Buku</p>
               <h1 class="mt-1 text-lg font-black text-white">Arahkan kamera ke barcode</h1>
             </div>
-            <span class="rounded-full bg-white/10 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-white">
-              {{ scannerStatus }}
-            </span>
+            <div class="flex items-center gap-2">
+              <span class="rounded-full bg-white/10 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-white">
+                {{ scannerStatus }}
+              </span>
+              <button
+                type="button"
+                :disabled="isCameraStarting"
+                @click="toggleCamera"
+                class="rounded-lg bg-orange-500 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-white transition hover:bg-orange-400 disabled:cursor-wait disabled:opacity-60"
+              >
+                {{ isCameraStarting ? 'Membuka...' : isCameraRunning ? 'Matikan Kamera' : 'Buka Kamera' }}
+              </button>
+            </div>
           </div>
 
           <div class="relative flex min-h-[460px] items-center justify-center p-4">
             <div id="barcode-reader" class="h-full min-h-[420px] w-full overflow-hidden rounded-xl bg-black"></div>
 
-            <div class="pointer-events-none absolute inset-0 flex items-center justify-center p-10">
+            <div v-if="!isCameraRunning" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-8">
+              <div class="max-w-sm rounded-2xl border border-white/15 bg-slate-950/85 px-6 py-5 text-center text-white shadow-xl">
+                <p class="text-sm font-black">{{ isCameraStarting ? 'Meminta akses kamera...' : 'Kamera belum aktif' }}</p>
+                <p class="mt-2 text-xs leading-relaxed text-slate-300">
+                  {{ isCameraStarting ? 'Izinkan akses kamera pada browser.' : message || 'Tekan tombol Buka Kamera untuk mulai memindai barcode.' }}
+                </p>
+              </div>
+            </div>
+            <div v-else class="pointer-events-none absolute inset-0 flex items-center justify-center p-10">
               <div class="h-48 w-full max-w-xl rounded-2xl border-2 border-orange-400/90 shadow-[0_0_0_999px_rgba(2,6,23,0.32)]"></div>
             </div>
           </div>
@@ -96,10 +114,11 @@
 
           <button
             type="button"
+            :disabled="isCameraStarting"
             @click="restartScanner"
-            class="w-full rounded-xl border border-slate-200 bg-white px-5 py-3 text-xs font-black uppercase tracking-widest text-slate-600 transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-600"
+            class="w-full rounded-xl border border-slate-200 bg-white px-5 py-3 text-xs font-black uppercase tracking-widest text-slate-600 transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-600 disabled:cursor-wait disabled:opacity-50"
           >
-            Scan Ulang
+            {{ isCameraRunning ? 'Scan Ulang' : 'Buka Kamera' }}
           </button>
         </aside>
       </section>
@@ -122,6 +141,8 @@ const message = ref('');
 const book = ref(null);
 const isValid = ref(false);
 const isBorrowing = ref(false);
+const isCameraStarting = ref(false);
+const isCameraRunning = ref(false);
 const coverFailed = ref(false);
 
 const bookCover = computed(() => {
@@ -138,64 +159,105 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  stopScanner();
+  stopScanner().catch((error) => console.error('Scanner cleanup error:', error));
 });
 
 async function startScanner() {
-  if (scanner.value) return;
+  if (scanner.value || isCameraStarting.value) return;
 
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    scannerStatus.value = 'Perlu HTTPS';
+    message.value = 'Browser hanya mengizinkan kamera melalui localhost atau situs HTTPS.';
+    return;
+  }
+
+  isCameraStarting.value = true;
   scannerStatus.value = 'Membuka Kamera';
-  scanner.value = new Html5Qrcode('barcode-reader');
+  message.value = '';
+  const activeScanner = new Html5Qrcode('barcode-reader', {
+    verbose: false,
+    formatsToSupport: [
+      Html5QrcodeSupportedFormats.EAN_13,
+      Html5QrcodeSupportedFormats.EAN_8,
+      Html5QrcodeSupportedFormats.UPC_A,
+      Html5QrcodeSupportedFormats.UPC_E,
+      Html5QrcodeSupportedFormats.CODE_128,
+      Html5QrcodeSupportedFormats.CODE_39,
+      Html5QrcodeSupportedFormats.CODE_93,
+      Html5QrcodeSupportedFormats.ITF,
+      Html5QrcodeSupportedFormats.CODABAR,
+      Html5QrcodeSupportedFormats.QR_CODE,
+    ],
+    experimentalFeatures: {
+      useBarCodeDetectorIfSupported: true,
+    },
+  });
+  scanner.value = activeScanner;
 
   try {
-    const cameras = await Html5Qrcode.getCameras();
-    
-    if (!cameras || cameras.length === 0) {
-      throw new Error('Kamera tidak ditemukan');
-    }
-
-    // Cari kamera belakang
-    const backCamera = cameras.find(cam => 
-      cam.id.toLowerCase().includes('back') || 
-      cam.label.toLowerCase().includes('belakang')
-    ) || cameras[cameras.length - 1];
-
     const config = {
-      fps: 30, // Maksimal fps
-      qrbox: { width: 300, height: 200 }, // Area scan lebih besar
+      fps: 10,
+      qrbox: scannerBox,
       aspectRatio: 1.333,
-      disableFlip: true,
-      // Hapus formatsToSupport - biarkan auto-detect
-      experimentalFeatures: {
-        useBarCodeDetectorIfSupported: true // Gunakan BarcodeDetector API browser kalau support
-      }
+      disableFlip: false,
     };
 
-    await scanner.value.start(
-      { deviceId: backCamera.id }, // Paksa pakai kamera belakang
-      config,
-      handleScanSuccess,
-      (errorMessage) => {
-        // Log error untuk debugging
-        console.log('Scan error:', errorMessage);
-      }
-    );
+    try {
+      await activeScanner.start({ facingMode: 'environment' }, config, handleScanSuccess, () => {});
+    } catch (rearCameraError) {
+      const cameras = await Html5Qrcode.getCameras();
+      const camera = cameras.find(({ label }) => /back|rear|environment|belakang/i.test(label))
+        || cameras[cameras.length - 1];
+
+      if (!camera) throw rearCameraError;
+
+      await activeScanner.start(camera.id, config, handleScanSuccess, () => {});
+    }
     
-    scannerStatus.value = 'Scanning - Arahkan lebih dekat';
+    isCameraRunning.value = true;
+    scannerStatus.value = 'Kamera aktif';
   } catch (error) {
+    try {
+      await stopScanner();
+    } catch (cleanupError) {
+      console.error('Scanner cleanup error:', cleanupError);
+    }
     scannerStatus.value = 'Gagal';
     console.error('Scanner error:', error);
-    message.value = 'Kamera gagal dibuka. Coba: refresh halaman, cek izin kamera, atau gunakan Chrome.';
+    message.value = cameraErrorMessage(error);
+  } finally {
+    isCameraStarting.value = false;
   }
 }
 
-function handleScanSuccess(decodedText) {
-  console.log('✅ SCAN BERHASIL:', decodedText); // Debug
-  const code = String(decodedText || '').trim();
-  if (!code || code === lastLookupCode.value) {
-    console.log('⏭️ Skip: sama dengan kode sebelumnya');
+function cameraErrorMessage(error) {
+  const errorName = error?.name || '';
+
+  if (errorName === 'NotAllowedError' || errorName === 'SecurityError') {
+    return 'Izin kamera ditolak. Izinkan kamera untuk situs ini, lalu tekan Buka Kamera.';
+  }
+  if (errorName === 'NotFoundError' || errorName === 'DevicesNotFoundError') {
+    return 'Kamera tidak ditemukan pada perangkat ini.';
+  }
+  if (errorName === 'NotReadableError' || errorName === 'TrackStartError') {
+    return 'Kamera sedang digunakan aplikasi lain. Tutup aplikasi tersebut lalu coba lagi.';
+  }
+
+  return 'Kamera gagal dibuka. Pastikan izin kamera aktif dan halaman dibuka melalui localhost atau HTTPS.';
+}
+
+async function toggleCamera() {
+  if (isCameraRunning.value) {
+    await stopScanner();
     return;
   }
+
+  await startScanner();
+}
+
+function handleScanSuccess(decodedText) {
+  const code = String(decodedText || '').trim();
+  if (!code || code === lastLookupCode.value) return;
 
   // Beri feedback getar kalau di mobile
   if (navigator.vibrate) {
@@ -208,6 +270,7 @@ function handleScanSuccess(decodedText) {
   
   // Stop scan sementara untuk cegah duplicate
   scannerStatus.value = 'Terbaca!';
+  scanner.value?.pause(true);
   
   lookupBarcode(code);
 }
@@ -230,7 +293,6 @@ function lookupManualCode() {
   }
 
   scannedCode.value = code;
-  lastLookupCode.value = code;
   lookupBarcode(code);
 }
 
@@ -267,7 +329,7 @@ async function borrowScannedBook() {
       barcode_code: scannedCode.value,
     });
 
-    await stopScanner();
+    await stopScanner().catch((error) => console.error('Scanner cleanup error:', error));
     router.visit(response.data.redirect || route('borrow.my-loans'));
   } catch (error) {
     message.value = error.response?.data?.message || 'Gagal mengajukan peminjaman.';
@@ -276,6 +338,8 @@ async function borrowScannedBook() {
 }
 
 async function restartScanner() {
+  if (isCameraStarting.value) return;
+
   scannedCode.value = '';
   manualCode.value = '';
   lastLookupCode.value = '';
@@ -285,6 +349,23 @@ async function restartScanner() {
   coverFailed.value = false;
   await stopScanner();
   await startScanner();
+}
+
+async function stopScanner() {
+  const activeScanner = scanner.value;
+  scanner.value = null;
+  isCameraRunning.value = false;
+  scannerStatus.value = 'Kamera mati';
+  message.value = '';
+  if (!activeScanner) return;
+
+  try {
+    if (activeScanner.isScanning) {
+      await activeScanner.stop();
+    }
+  } finally {
+    activeScanner.clear();
+  }
 }
 </script>
 

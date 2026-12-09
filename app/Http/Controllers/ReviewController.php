@@ -10,6 +10,7 @@ use App\Models\ReviewComment;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class ReviewController extends Controller
@@ -100,6 +101,11 @@ class ReviewController extends Controller
         $imagePath = null;
         if ($request->hasFile('image')) {
             $imagePath = $request->file('image')->store('review-comments', 'public');
+            if (!$imagePath) {
+                return response()->json([
+                    'message' => 'Gambar balasan gagal disimpan. Silakan coba lagi.',
+                ], 500);
+            }
         }
 
         $comment = ReviewComment::create([
@@ -127,6 +133,9 @@ class ReviewController extends Controller
         }
 
         $review = $comment->review;
+        if ($comment->image_path) {
+            Storage::disk('public')->delete($comment->image_path);
+        }
         $comment->delete();
 
         if (request()->expectsJson()) {

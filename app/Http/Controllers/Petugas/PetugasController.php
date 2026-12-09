@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Carbon\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 
 class PetugasController extends Controller
 {
@@ -129,6 +130,9 @@ class PetugasController extends Controller
         $coverPath = null;
         if ($request->hasFile('cover')) {
             $coverPath = $request->file('cover')->store('books', 'public');
+            if (!$coverPath) {
+                return back()->withErrors(['cover' => 'Sampul gagal disimpan. Silakan coba lagi.'])->withInput();
+            }
         }
 
         $book = Book::create([
@@ -157,6 +161,7 @@ class PetugasController extends Controller
     {
         return inertia('Petugas/Books/Edit', [
             'book' => $book,
+            'coverUrl' => $book->cover_image ? asset('storage/' . $book->cover_image) : null,
         ]);
     }
 
@@ -172,7 +177,17 @@ class PetugasController extends Controller
             'category' => 'nullable|string|max:100',
             'quantity' => 'nullable|integer|min:0',
             'description' => 'nullable|string',
+            'cover' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
         ]);
+
+        $oldCoverPath = $book->cover_image;
+        $coverPath = null;
+        if ($request->hasFile('cover')) {
+            $coverPath = $request->file('cover')->store('books', 'public');
+            if (!$coverPath) {
+                return back()->withErrors(['cover' => 'Sampul gagal disimpan. Silakan coba lagi.'])->withInput();
+            }
+        }
 
         $oldQty = $book->quantity;
         $newQty = $request->quantity ?? $book->quantity;
@@ -189,7 +204,12 @@ class PetugasController extends Controller
             'quantity' => $newQty,
             // Do not update available_quantity - it's calculated dynamically based on active borrows
             'description' => $request->description,
+            'cover_image' => $coverPath ?? $book->cover_image,
         ]);
+
+        if ($coverPath && $oldCoverPath && $oldCoverPath !== $coverPath) {
+            Storage::disk('public')->delete($oldCoverPath);
+        }
 
         Activity::log(Auth::id(), 'update', "Mengubah data buku: {$book->title}");
 

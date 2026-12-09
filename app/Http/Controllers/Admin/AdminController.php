@@ -16,6 +16,7 @@ use App\Models\SystemParameter;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class AdminController extends Controller
@@ -146,11 +147,15 @@ class AdminController extends Controller
             'year' => 'nullable|integer',
             'quantity' => 'required|integer|min:1',
             'description' => 'nullable|string',
-            'cover_image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'cover_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
         ]);
 
         if ($request->hasFile('cover_image')) {
-            $validated['cover_image'] = $request->file('cover_image')->store('covers', 'public');
+            $coverPath = $request->file('cover_image')->store('covers', 'public');
+            if (!$coverPath) {
+                return back()->withErrors(['cover_image' => 'Sampul gagal disimpan. Silakan coba lagi.'])->withInput();
+            }
+            $validated['cover_image'] = $coverPath;
         }
 
         $validated['available_quantity'] = $validated['quantity'];
@@ -169,6 +174,7 @@ class AdminController extends Controller
 
         return Inertia::render('Admin/Books/Edit', [
             'book' => $book,
+            'coverUrl' => $book->cover_image ? asset('storage/' . $book->cover_image) : null,
             'categories' => $categories,
         ]);
     }
@@ -186,14 +192,22 @@ class AdminController extends Controller
             'quantity' => 'required|integer|min:1',
             'available_quantity' => 'nullable|integer|min:0',
             'description' => 'nullable|string',
-            'cover_image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'cover_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
         ]);
 
+        $oldCoverPath = $book->cover_image;
         if ($request->hasFile('cover_image')) {
-            $validated['cover_image'] = $request->file('cover_image')->store('covers', 'public');
+            $coverPath = $request->file('cover_image')->store('covers', 'public');
+            if (!$coverPath) {
+                return back()->withErrors(['cover_image' => 'Sampul gagal disimpan. Silakan coba lagi.'])->withInput();
+            }
+            $validated['cover_image'] = $coverPath;
         }
 
         $book->update($validated);
+        if (isset($validated['cover_image']) && $oldCoverPath && $oldCoverPath !== $validated['cover_image']) {
+            Storage::disk('public')->delete($oldCoverPath);
+        }
         Activity::log(Auth::id(), 'update', "Mengubah data buku: {$book->title}");
 
         return redirect()->route('admin.books')->with('success', 'Buku berhasil diperbarui');

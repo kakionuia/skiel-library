@@ -315,7 +315,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue';
-import { Link, router, usePage } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import Swal from 'sweetalert2';
 
 const props = defineProps({
@@ -383,7 +383,13 @@ function handleBorrowClick() {
 
 async function checkQueueStatus() {
   try {
-    const response = await fetch(`/api/queue/book/${props.book.id}`);
+    const response = await fetch(`/api/queue/book/${props.book.id}`, {
+      headers: { Accept: 'application/json' }
+    });
+    if (!response.ok) {
+      throw new Error(`Queue status request failed with status ${response.status}`);
+    }
+
     const data = await response.json();
     queueInfo.value = data;
     isInQueue.value = data.user_in_queue;
@@ -395,47 +401,29 @@ async function checkQueueStatus() {
 
 async function addToQueue() {
   isAddingQueue.value = true;
-  try {
-    const response = await fetch('/queue/add', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content
-      },
-      body: JSON.stringify({
-        book_id: props.book.id
-      })
-    });
-
-    if (!response.ok) {
-      const error = await response.json();
+  router.post(route('queue.store'), { book_id: props.book.id }, {
+    preserveScroll: true,
+    onSuccess: async () => {
+      await checkQueueStatus();
+      Swal.fire({
+        icon: 'success',
+        title: 'Berhasil!',
+        text: `Anda berhasil bergabung dalam antrean buku${userQueuePosition.value ? ` pada posisi #${userQueuePosition.value}` : ''}.`,
+        confirmButtonColor: '#ea580c'
+      });
+    },
+    onError: (errors) => {
       Swal.fire({
         icon: 'error',
         title: 'Gagal',
-        text: error.message || 'Gagal menambahkan ke antrian',
+        text: errors.queue || errors.book_id || Object.values(errors)[0] || 'Gagal menambahkan ke antrean.',
         confirmButtonColor: '#ea580c'
       });
-      return;
+    },
+    onFinish: () => {
+      isAddingQueue.value = false;
     }
-
-    await checkQueueStatus();
-    Swal.fire({
-      icon: 'success',
-      title: 'Berhasil!',
-      text: 'Anda berhasil bergabung dalam antrian buku ini',
-      confirmButtonColor: '#ea580c'
-    });
-  } catch (error) {
-    console.error('Error adding to queue:', error);
-    Swal.fire({
-      icon: 'error',
-      title: 'Error',
-      text: 'Terjadi kesalahan saat menambahkan ke antrian',
-      confirmButtonColor: '#ea580c'
-    });
-  } finally {
-    isAddingQueue.value = false;
-  }
+  });
 }
 
 function formatDate(dateString) {

@@ -4,11 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Tests\Support\CreatesFakeImages;
 use Tests\TestCase;
 
 class ProfileTest extends TestCase
 {
     use RefreshDatabase;
+    use CreatesFakeImages;
 
     public function test_profile_page_is_displayed(): void
     {
@@ -41,6 +44,25 @@ class ProfileTest extends TestCase
         $this->assertSame('Test User', $user->name);
         $this->assertSame('test@example.com', $user->email);
         $this->assertNull($user->email_verified_at);
+    }
+
+    public function test_user_can_upload_a_profile_photo_and_receive_a_usable_photo_url(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post(route('profile.photo.update'), [
+                'profile_photo' => $this->fakePng('profile.png'),
+            ])
+            ->assertRedirect(route('profile.edit'));
+
+        $user->refresh();
+        Storage::disk('public')->assertExists($user->profile_photo_path);
+        $this->assertSame(
+            asset('storage/' . $user->profile_photo_path),
+            $user->profile_photo_url
+        );
     }
 
     public function test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged(): void

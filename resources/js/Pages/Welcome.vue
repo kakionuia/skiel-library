@@ -377,9 +377,8 @@
           <h3 class="text-2xl md:text-4xl font-bold leading-tight">
             Mau lihat hasil karya tulis milik siswa maupun guru? Bisa! Kami menyediakan repositori karya SMK 1 Gunungputri.
           </h3>
-          <Link :href="route('repository-works.index')" class="btn-ripple bg-white text-gray-900 px-8 py-4 rounded-full font-bold flex items-center gap-3 text-sm md:text-base shadow-lg hover:shadow-2xl transition-all group">
-            Cari Tahu Repository Karya
-            <span class="group-hover:translate-x-2 transition-transform">→</span>
+          <Link :href="route('repository-works.index')" class="bg-white text-gray-900 px-8 py-4 rounded-full font-bold flex inline-flex gap-3 text-sm md:text-base shadow-lg hover:shadow-2xl transition-all group">
+            Cari Tahu Repository Karya <span class="group-hover:translate-x-2 transition-transform">→</span>
           </Link>
         </div>
 

@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Storage;
 
 class ReviewComment extends Model
 {
@@ -23,7 +22,7 @@ class ReviewComment extends Model
     public function getImageUrlAttribute()
     {
         if ($this->image_path) {
-            return Storage::disk('public')->url($this->image_path);
+            return asset('storage/' . $this->image_path);
         }
         return null;
     }

@@ -6,6 +6,7 @@ import Swal from 'sweetalert2';
 
 const props = defineProps({
   book: { type: Object, required: true },
+  coverUrl: { type: String, default: null },
   categories: { type: Array, default: () => [] },
 });
 
@@ -25,9 +26,21 @@ const form = ref({
 
 const errors = ref({});
 const isSubmitting = ref(false);
+const coverPreview = ref(props.coverUrl);
 
 function handleFileChange(event) {
-  form.value.cover_image = event.target.files[0];
+  const file = event.target.files?.[0] || null;
+  form.value.cover_image = file;
+  if (!file) {
+    coverPreview.value = props.coverUrl;
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    coverPreview.value = reader.result;
+  };
+  reader.readAsDataURL(file);
 }
 
 async function submitForm() {
@@ -216,13 +229,15 @@ async function submitForm() {
 
             <div>
               <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Gambar Sampul</label>
+              <img v-if="coverPreview" :src="coverPreview" alt="Pratinjau sampul buku" class="mb-3 h-48 w-32 rounded-lg border border-slate-200 object-cover">
               <input 
                 type="file" 
-                accept="image/*"
+                accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp"
                 @change="handleFileChange"
                 class="w-full text-sm text-slate-500 file:mr-4 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 file:cursor-pointer transition-all border border-slate-200 rounded-lg p-1"
               />
-              <p class="text-slate-400 text-[11px] mt-1.5">Mendukung format JPEG, PNG, JPG maksimal 2MB</p>
+              <p class="text-slate-400 text-[11px] mt-1.5">Mendukung JPG, PNG, GIF, atau WebP maksimal 2MB</p>
+              <p v-if="errors.cover_image" class="mt-1 text-xs text-rose-500">{{ errors.cover_image }}</p>
             </div>
 
             <div class="flex gap-2 pt-4 border-t border-slate-100 justify-end">

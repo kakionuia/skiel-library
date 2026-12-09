@@ -28,8 +28,9 @@
                   <svg v-else class="w-8 h-8 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                 </div>
                 <div class="flex-1">
-                  <input @change="handleImageUpload" type="file" accept="image/*" class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all bg-slate-50 focus:bg-white text-sm font-medium">
-                  <p class="text-[10px] text-slate-400 mt-2">Format: JPG, PNG, atau WEBP (Max 2MB)</p>
+                  <input @change="handleImageUpload" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all bg-slate-50 focus:bg-white text-sm font-medium">
+                  <p class="text-[10px] text-slate-400 mt-2">Format: JPG, PNG, atau WebP (maksimal 2MB)</p>
+                  <p v-if="props.errors?.cover" class="mt-1 text-xs font-semibold text-rose-600">{{ props.errors.cover }}</p>
                 </div>
               </div>
             </div>
@@ -106,7 +107,7 @@ import PetugasSidebar from '@/Components/PetugasSidebar.vue';
 import { Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
-defineProps({
+const props = defineProps({
   categories: {
     type: Array,
     default: () => []

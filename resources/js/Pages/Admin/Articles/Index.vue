@@ -6,7 +6,11 @@
           <h2 class="text-3xl font-extrabold tracking-tight text-slate-900">Manajemen Artikel & Berita</h2>
           <p class="text-sm text-slate-500 mt-1">Kelola publikasi, kategori, dan status persetujuan artikel.</p>
         </div>
-        <Link 
+      </div>
+    </template>
+
+    <div class="space-y-6 mb-6 ms-6 flex justify-end">
+    <Link 
           :href="route('admin.articles.create')" 
           class="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-orange-600 to-amber-500 text-white font-semibold rounded-xl shadow-md shadow-orange-500/10 hover:opacity-95 transition-all active:scale-[0.98]"
         >
@@ -15,8 +19,7 @@
           </svg>
           Buat Artikel Baru
         </Link>
-      </div>
-    </template>
+    </div>
 
     <div class="space-y-6 mb-6 ms-6">
       <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">

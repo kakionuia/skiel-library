@@ -221,7 +221,8 @@
 
           <div>
             <label for="work-cover" class="mb-2 block text-sm font-bold">Cover <span class="font-normal text-slate-400">(opsional)</span></label>
-            <input id="work-cover" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="block w-full text-sm file:mr-4 file:rounded-lg file:border-0 file:bg-orange-50 file:px-4 file:py-2 file:font-bold file:text-orange-700" @change="submission.cover = $event.target.files?.[0] || null">
+            <img v-if="coverPreview" :src="coverPreview" alt="Pratinjau cover karya" class="mb-3 h-48 w-32 rounded-xl border border-slate-200 object-cover">
+            <input id="work-cover" ref="coverInput" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="block w-full text-sm file:mr-4 file:rounded-lg file:border-0 file:bg-orange-50 file:px-4 file:py-2 file:font-bold file:text-orange-700" @change="updateCoverPreview">
             <p class="mt-1 text-[11px] text-slate-400">JPG, PNG, atau WebP, maksimal 2MB.</p>
             <p v-if="submission.errors.cover" class="mt-1 text-xs font-semibold text-rose-600">{{ submission.errors.cover }}</p>
           </div>
@@ -263,6 +264,8 @@ const canSubmit = computed(() => user.value?.role === 'anggota' && user.value?.s
 const search = ref(props.filters.search || '');
 const selectedGenre = ref(props.filters.genre || '');
 const showSubmissionForm = ref(false);
+const coverPreview = ref(null);
+const coverInput = ref(null);
 
 const genreOptions = computed(() => [
   { value: '', label: 'Semua genre' },
@@ -295,6 +298,19 @@ function selectGenre(genre) {
   applyFilters();
 }
 
+function updateCoverPreview(event) {
+  const file = event.target.files?.[0] || null;
+  submission.cover = file;
+  coverPreview.value = null;
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    coverPreview.value = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
 function handleAddWork() {
   if (!user.value) {
     router.visit(route('login'));
@@ -321,6 +337,8 @@ function submitWork() {
     onSuccess: () => {
       showSubmissionForm.value = false;
       submission.reset();
+      coverPreview.value = null;
+      if (coverInput.value) coverInput.value.value = '';
       Swal.fire({
         title: 'Pengajuan terkirim',
         text: 'Karya Anda berstatus pending dan menunggu tinjauan admin.',

@@ -96,22 +96,25 @@ class ProfileController extends Controller
     public function updateProfilePhoto(Request $request): RedirectResponse
     {
         $request->validate([
-            'profile_photo' => ['required', 'image', 'mimes:jpeg,png,jpg,gif', 'max:2048'],
+            'profile_photo' => ['required', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:2048'],
         ]);
 
         $user = $request->user();
-
-        // Delete old photo if exists
-        if ($user->profile_photo_path) {
-            Storage::disk('public')->delete($user->profile_photo_path);
+        $path = $request->file('profile_photo')->store('profile-photos', 'public');
+        if (!$path) {
+            return Redirect::back()->withErrors([
+                'profile_photo' => 'Foto profil gagal disimpan. Silakan coba lagi.',
+            ]);
         }
 
-        // Store new photo
-        $path = $request->file('profile_photo')->store('profile-photos', 'public');
-        
+        $oldPhotoPath = $user->profile_photo_path;
         $user->update([
             'profile_photo_path' => $path,
         ]);
+
+        if ($oldPhotoPath && $oldPhotoPath !== $path) {
+            Storage::disk('public')->delete($oldPhotoPath);
+        }
 
         return Redirect::route('profile.edit')->with('status', 'profile-photo-updated');
     }

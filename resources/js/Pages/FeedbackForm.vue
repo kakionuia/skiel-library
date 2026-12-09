@@ -4,6 +4,13 @@ import { ref } from 'vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import InputError from '@/Components/InputError.vue';
 
+defineProps({
+  successMessage: {
+    type: String,
+    default: '',
+  },
+});
+
 const form = useForm({
   feedback_type: 'suggestion', // 'suggestion' atau 'complaint'
   subject: '',
@@ -13,11 +20,12 @@ const form = useForm({
 const isLoading = ref(false);
 
 const handleSubmit = async () => {
+  if (isLoading.value) return;
   isLoading.value = true;
   
   form.post(route('feedback.store'), {
-    preserveScroll: false,
-    onError: () => {
+    preserveScroll: true,
+    onFinish: () => {
       isLoading.value = false;
     },
   });
@@ -53,8 +61,17 @@ const handleSubmit = async () => {
         </p>
       </div>
 
+      <div
+        v-if="successMessage"
+        role="status"
+        aria-live="polite"
+        class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-semibold text-emerald-800"
+      >
+        {{ successMessage }}
+      </div>
+
       <!-- Form -->
-      <form v-if="true" @submit.prevent="handleSubmit" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200 p-8 md:p-10 space-y-6">
+      <form @submit.prevent="handleSubmit" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200 p-8 md:p-10 space-y-6">
         
         <!-- Feedback Type Selection -->
         <div>

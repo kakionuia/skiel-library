@@ -213,12 +213,13 @@
                   <button
                     type="button"
                     @click="queueBook"
-                    class="inline-flex items-center gap-2.5 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black tracking-wider uppercase transition-all shadow-md shadow-blue-500/10 active:scale-95"
+                    :disabled="isQueueSubmitting"
+                    class="inline-flex items-center gap-2.5 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black tracking-wider uppercase transition-all shadow-md shadow-blue-500/10 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m0-6h-6"/>
                     </svg>
-                    <span>⏳ Masuk Antrian</span>
+                    <span>{{ isQueueSubmitting ? 'Memproses...' : '⏳ Masuk Antrian' }}</span>
                   </button>
                 </template>
               </div>
@@ -253,6 +254,7 @@ const form = useForm({
 });
 
 const isSubmitting = ref(false);
+const isQueueSubmitting = ref(false);
 const errors = ref({});
 
 const today = computed(() => {
@@ -345,6 +347,8 @@ function submitBorrow() {
 }
 
 async function queueBook() {
+  if (isQueueSubmitting.value) return;
+
   const result = await dangerConfirm({
     title: 'Masuk Antrian Buku?',
     html: `<p class="text-sm mb-3">Tambahkan <strong>${props.book.title}</strong> ke antrian buku Anda?</p><p class="text-xs text-slate-500">Anda akan menerima notifikasi ketika buku tersedia.</p>`,
@@ -352,9 +356,11 @@ async function queueBook() {
   });
 
   if (result) {
+    isQueueSubmitting.value = true;
     router.post(route('queue.store'), {
       book_id: props.book.id
     }, {
+      preserveScroll: true,
       onSuccess: () => {
         successAlert({
           title: 'Berhasil!',
@@ -367,9 +373,12 @@ async function queueBook() {
       onError: (errors) => {
         Swal.fire({
           title: 'Gagal!',
-          text: errors.error || 'Gagal menambahkan ke antrian.',
+          text: errors.queue || errors.book_id || Object.values(errors)[0] || 'Gagal menambahkan ke antrean.',
           icon: 'error',
         });
+      },
+      onFinish: () => {
+        isQueueSubmitting.value = false;
       }
     });
   }

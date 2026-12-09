@@ -10,11 +10,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\CreatesFakeImages;
 use Tests\TestCase;
 
 class RepositoryWorksTest extends TestCase
 {
     use RefreshDatabase;
+    use CreatesFakeImages;
 
     public function test_guest_sees_login_prompt_in_the_repository(): void
     {
@@ -35,6 +37,7 @@ class RepositoryWorksTest extends TestCase
         $this->actingAs($user)->post(route('repository-works.store'), [
             'title' => 'Karya Pertama',
             'genre' => 'romance',
+            'cover' => $this->fakePng('cover.png'),
             'pdf' => UploadedFile::fake()->create('karya.pdf', 32, 'application/pdf'),
         ])->assertRedirect(route('repository-works.index'));
 
@@ -42,6 +45,7 @@ class RepositoryWorksTest extends TestCase
         $this->assertSame('Penulis Akun', $work->author_name);
         $this->assertSame('pending', $work->status);
         Storage::disk('local')->assertExists($work->pdf_path);
+        Storage::disk('public')->assertExists($work->cover_path);
         $this->assertArrayNotHasKey('pdf_path', $work->fresh()->toArray());
     }
 

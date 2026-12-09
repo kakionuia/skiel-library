@@ -23,9 +23,21 @@ const form = ref({
 
 const errors = ref({});
 const isSubmitting = ref(false);
+const coverPreview = ref(null);
 
 function handleFileChange(event) {
-  form.value.cover_image = event.target.files[0];
+  const file = event.target.files?.[0] || null;
+  form.value.cover_image = file;
+  if (!file) {
+    coverPreview.value = null;
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    coverPreview.value = reader.result;
+  };
+  reader.readAsDataURL(file);
 }
 
 async function submitForm() {
@@ -191,13 +203,15 @@ async function submitForm() {
 
             <div>
               <label class="block text-sm font-semibold text-slate-700 mb-2">Gambar Sampul</label>
+              <img v-if="coverPreview" :src="coverPreview" alt="Pratinjau sampul buku" class="mb-3 h-48 w-32 rounded-lg border border-slate-200 object-cover">
               <input 
                 type="file" 
-                accept="image/*"
+                accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp"
                 @change="handleFileChange"
                 class="w-full px-4 py-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100 transition-all"
               />
-              <p class="text-slate-500 text-xs mt-2">Format: JPEG, PNG, JPG, GIF. Ukuran maksimal: 2MB</p>
+              <p class="text-slate-500 text-xs mt-2">Format: JPG, PNG, GIF, atau WebP. Ukuran maksimal: 2MB</p>
+              <p v-if="errors.cover_image" class="mt-1 text-sm text-red-600">{{ errors.cover_image }}</p>
             </div>
 
             <div class="flex gap-4 pt-6 border-t border-slate-100">

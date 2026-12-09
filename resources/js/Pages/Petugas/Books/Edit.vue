@@ -19,6 +19,21 @@
 
       <div class="p-10 max-w-2xl mx-auto space-y-8">
         <form @submit.prevent="updateBook" class="space-y-6">
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+            <label class="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Foto Sampul Buku</label>
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-start">
+              <div class="w-32 h-48 rounded-xl overflow-hidden border-2 border-dashed border-slate-200 flex items-center justify-center bg-slate-50">
+                <img v-if="coverPreview" :src="coverPreview" alt="Pratinjau sampul buku" class="w-full h-full object-cover">
+                <span v-else class="px-3 text-center text-xs text-slate-400">Belum ada sampul</span>
+              </div>
+              <div class="flex-1">
+                <input @change="handleImageUpload" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm">
+                <p class="text-[10px] text-slate-400 mt-2">Format JPG, PNG, atau WebP (maksimal 2MB).</p>
+                <p v-if="errors.cover" class="mt-1 text-xs font-semibold text-rose-600">{{ errors.cover }}</p>
+              </div>
+            </div>
+          </div>
+
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
               <label class="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Judul Buku <span class="text-rose-500">*</span></label>
@@ -93,8 +108,11 @@ import { ref } from 'vue';
 
 const props = defineProps({
   book: { type: Object, default: () => ({}) },
+  coverUrl: { type: String, default: null },
 });
 
+const errors = ref({});
+const coverPreview = ref(props.coverUrl);
 const form = ref({
   title: props.book.title || '',
   author: props.book.author || '',
@@ -105,9 +123,37 @@ const form = ref({
   category: props.book.category || '',
   quantity: props.book.quantity || 1,
   description: props.book.description || '',
+  cover: null,
 });
 
+function handleImageUpload(event) {
+  const file = event.target.files?.[0] || null;
+  form.value.cover = file;
+  if (!file) {
+    coverPreview.value = props.coverUrl;
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    coverPreview.value = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
 const updateBook = () => {
-  router.put(route('petugas.books.update', props.book.id), form.value);
+  const formData = new FormData();
+  Object.entries(form.value).forEach(([key, value]) => {
+    if (value !== null) {
+      formData.append(key, value);
+    }
+  });
+  formData.append('_method', 'PUT');
+
+  router.post(route('petugas.books.update', props.book.id), formData, {
+    onError: (validationErrors) => {
+      errors.value = validationErrors;
+    },
+  });
 };
 </script>

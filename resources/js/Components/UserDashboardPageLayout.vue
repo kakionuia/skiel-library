@@ -49,10 +49,21 @@ const activePage = computed(() => props.activePage);
         </Link>
       </nav>
 
-      <div class="border-t border-slate-100 p-4">
-        <p class="truncate text-sm font-bold text-slate-800">{{ user?.name }}</p>
-        <p class="text-xs text-slate-400">Anggota SKIE-Library</p>
-      </div>
+      <Link :href="route('profile.edit')" class="flex items-center gap-3 border-t border-slate-100 p-4 transition hover:bg-orange-50">
+        <img
+          v-if="user?.profile_photo_url"
+          :src="user.profile_photo_url"
+          :alt="`Foto profil ${user.name}`"
+          class="h-10 w-10 rounded-full border border-orange-100 object-cover"
+        >
+        <span v-else class="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 text-sm font-black text-orange-700">
+          {{ user?.name?.charAt(0)?.toUpperCase() || 'U' }}
+        </span>
+        <span class="min-w-0">
+          <span class="block truncate text-sm font-bold text-slate-800">{{ user?.name }}</span>
+          <span class="block text-xs text-slate-400">Kelola profil dan foto</span>
+        </span>
+      </Link>
     </aside>
 
     <div class="min-w-0 lg:pl-72">
