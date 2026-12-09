@@ -110,7 +110,7 @@
                   type="file" 
                   ref="fileInput"
                   @change="handleFileUpload"
-                  accept="image/*"
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                   multiple
                   class="sr-only"
                 >
@@ -229,6 +229,7 @@
 <script setup>
 import { ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
+import axios from 'axios';
 import Swal from 'sweetalert2';
 
 const props = defineProps({
@@ -251,19 +252,35 @@ function formatNumber(number) {
 }
 
 function handleFileUpload(event) {
-  const files = event.target.files;
+  const input = event.target;
+  const files = Array.from(input.files || []);
   photoError.value = '';
   
   if (files.length + form.value.images.length > 3) {
     photoError.value = 'Batas maksimal unggahan adalah 3 berkas foto.';
+    input.value = '';
     return;
   }
 
-  for (let file of files) {
-    if (file.size > 2048 * 1024) {
-      photoError.value = 'Ukuran berkas terlalu besar. Maksimal resolusi per foto adalah 2MB.';
-      return;
-    }
+  const unsupportedFile = files.find(file => {
+    const supportedType = ['image/jpeg', 'image/png', 'image/webp'].includes(file.type);
+    const supportedExtension = /\.(jpe?g|png|webp)$/i.test(file.name);
+    return !supportedType && !(file.type === '' && supportedExtension);
+  });
+  if (unsupportedFile) {
+    photoError.value = 'Format foto harus JPG, PNG, atau WebP.';
+    input.value = '';
+    return;
+  }
+
+  const oversizedFile = files.find(file => file.size > 2048 * 1024);
+  if (oversizedFile) {
+    photoError.value = 'Ukuran berkas terlalu besar. Maksimal resolusi per foto adalah 2MB.';
+    input.value = '';
+    return;
+  }
+
+  for (const file of files) {
     
     form.value.images.push(file);
     
@@ -273,6 +290,8 @@ function handleFileUpload(event) {
     };
     reader.readAsDataURL(file);
   }
+
+  input.value = '';
 }
 
 function removeImage(index) {
@@ -311,10 +330,20 @@ async function submitReport() {
       });
       return;
     }
-    if (!form.value.damage_description || form.value.damage_description.trim() === '') {
+    const description = form.value.damage_description.trim();
+    if (description.length < 10) {
       Swal.fire({
         title: 'Deskripsi Wajib',
-        text: 'Mohon isi rincian penjelasan kerusakan buku Anda.',
+        text: 'Deskripsi kerusakan wajib diisi minimal 10 karakter.',
+        icon: 'warning',
+        confirmButtonColor: '#f97316'
+      });
+      return;
+    }
+    if (description.length > 1000) {
+      Swal.fire({
+        title: 'Deskripsi Terlalu Panjang',
+        text: 'Deskripsi kerusakan maksimal 1000 karakter.',
         icon: 'warning',
         confirmButtonColor: '#f97316'
       });
@@ -337,30 +366,7 @@ async function submitReport() {
   });
 
   try {
-    const response = await fetch(`/borrow/${props.borrow.id}/report-damage`, {
-      method: 'POST',
-      body: formData,
-      headers: {
-        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content,
-        'X-Requested-With': 'XMLHttpRequest',
-        'Accept': 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      isSubmitting.value = false;
-      
-      Swal.fire({
-        title: 'Validasi Gagal',
-        html: Object.values(errorData.errors || {}).flat().join('<br>'),
-        icon: 'error',
-        confirmButtonColor: '#f97316'
-      });
-      return;
-    }
-
-    const data = await response.json();
+    await axios.post(route('borrow.report-damage', props.borrow.id), formData);
     isSubmitting.value = false;
     
     Swal.fire({
@@ -382,10 +388,16 @@ async function submitReport() {
     
   } catch (error) {
     isSubmitting.value = false;
-    console.error('Error:', error);
+    const status = error.response?.status;
+    const validationErrors = Object.values(error.response?.data?.errors || {}).flat();
+
     Swal.fire({
-      title: 'Gangguan Sistem',
-      text: 'Gagal mengirim data akibat masalah koneksi jaringan. Silakan dicoba beberapa saat lagi.',
+      title: status === 422 ? 'Validasi Gagal' : 'Gagal Mengirim Laporan',
+      text: validationErrors.length
+        ? validationErrors.join('\n')
+        : status === 419
+          ? 'Sesi keamanan sudah kedaluwarsa atau berubah. Muat ulang halaman lalu kirim laporan kembali.'
+          : error.response?.data?.message || 'Gagal mengirim laporan. Periksa koneksi jaringan lalu coba lagi.',
       icon: 'error',
       confirmButtonColor: '#f97316'
     });

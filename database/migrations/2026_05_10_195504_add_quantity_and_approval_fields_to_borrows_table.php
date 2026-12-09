@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -35,7 +36,9 @@ return new class extends Migration
 
         // Ubah enum status untuk menambah 'pending', 'approved', 'rejected'
         // Ini harus dilakukan dengan raw query karena Laravel tidak support mengubah enum langsung
-        DB::statement("ALTER TABLE borrows MODIFY COLUMN status ENUM('pending', 'approved', 'borrowed', 'returned', 'overdue', 'lost', 'rejected') DEFAULT 'pending'");
+        if (DB::connection()->getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE borrows MODIFY COLUMN status ENUM('pending', 'approved', 'borrowed', 'returned', 'overdue', 'lost', 'rejected') DEFAULT 'pending'");
+        }
     }
 
     public function down(): void
@@ -46,6 +49,8 @@ return new class extends Migration
         });
         
         // Kembalikan enum ke semula
-        DB::statement("ALTER TABLE borrows MODIFY COLUMN status ENUM('borrowed', 'returned', 'overdue', 'lost') DEFAULT 'borrowed'");
+        if (DB::connection()->getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE borrows MODIFY COLUMN status ENUM('borrowed', 'returned', 'overdue', 'lost') DEFAULT 'borrowed'");
+        }
     }
 };

@@ -157,9 +157,8 @@ defineEmits(['openAuth']);
               </div>
             </Link>
             
-            <a 
-              href="#" 
-              @click.prevent="navigateTo('home')"
+            <Link
+              :href="user ? getDashboardRoute() : route('login')"
               class="flex items-center gap-3 px-5 py-3 text-gray-700 hover:bg-orange-50 hover:text-orange-600 transition-colors"
             >
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -169,7 +168,7 @@ defineEmits(['openAuth']);
                 <span class="font-semibold text-sm">Koleksi Buku</span>
                 <p class="text-xs text-gray-400">Jelajahi koleksi kami</p>
               </div>
-            </a>
+            </Link>
             
             <Link 
               :href="route('articles.index', { category: 'event' })"

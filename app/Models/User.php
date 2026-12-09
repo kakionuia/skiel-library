@@ -155,6 +155,16 @@ class User extends Authenticatable
         return $this->hasMany(\App\Models\Review::class);
     }
 
+    public function repositoryWorks()
+    {
+        return $this->hasMany(\App\Models\RepositoryWork::class);
+    }
+
+    public function workRatings()
+    {
+        return $this->hasMany(\App\Models\WorkRating::class);
+    }
+
     public function complaints()
     {
         return $this->hasMany(\App\Models\Complaint::class);

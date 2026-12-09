@@ -373,14 +373,14 @@
     <!-- Repositori -->
     <section class="bg-orange-500 py-16 md:py-24 px-6 md:px-12 text-white overflow-hidden">
       <div class="max-w-7xl mx-auto flex flex-col lg:flex-row items-center gap-12">
-        <div class="w-full lg:w-5/12 text-left space-y-6 z-10 bg-orange-500 p-10">
+        <div class="w-full lg:w-5/24 text-left space-y-6 z-10 bg-orange-500 p-10">
           <h3 class="text-2xl md:text-4xl font-bold leading-tight">
             Mau lihat hasil karya tulis milik siswa maupun guru? Bisa! Kami menyediakan repositori karya SMK 1 Gunungputri.
           </h3>
-          <button class="btn-ripple bg-white text-gray-900 px-8 py-4 rounded-full font-bold flex items-center gap-3 text-sm md:text-base shadow-lg hover:shadow-2xl transition-all group">
+          <Link :href="route('repository-works.index')" class="btn-ripple bg-white text-gray-900 px-8 py-4 rounded-full font-bold flex items-center gap-3 text-sm md:text-base shadow-lg hover:shadow-2xl transition-all group">
             Cari Tahu Repository Karya
             <span class="group-hover:translate-x-2 transition-transform">→</span>
-          </button>
+          </Link>
         </div>
 
         <div class="w-full lg:w-7/12 z-0">

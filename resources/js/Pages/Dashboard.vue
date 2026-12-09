@@ -19,7 +19,7 @@
         />
       </div>
 
-      <div class="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 py-12 lg:py-20 w-full">
+      <div class="relative z-10 mx-auto max-w-7xl px-2 sm:px-6 py-12 lg:py-10 w-full">
         <div class="grid gap-10 lg:grid-cols-2 lg:items-center">
           <!-- Kolom Kiri: Informasi & Status -->
           <div
@@ -442,7 +442,7 @@
 
             <!-- Layanan -->
             <Link
-              href="/services"
+              :href="route('services')"
               class="flex items-center gap-3.5 px-4 py-3 rounded-xl text-slate-600 hover:text-orange-500 hover:bg-slate-50 transition-all duration-200 group relative"
             >
               <div
@@ -467,7 +467,7 @@
 
             <!-- Bantuan -->
             <Link
-              href="/help"
+              :href="route('help')"
               class="flex items-center gap-3.5 px-4 py-3 rounded-xl text-slate-600 hover:text-orange-500 hover:bg-slate-50 transition-all duration-200 group relative"
             >
               <div

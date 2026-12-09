@@ -14,6 +14,8 @@ use App\Http\Controllers\LiteracyEventController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ScanBorrowController;
 use App\Http\Controllers\FeedbackController;
+use App\Http\Controllers\RepositoryWorkController;
+use App\Http\Controllers\Admin\RepositoryWorkController as AdminRepositoryWorkController;
 use App\Models\Book;
 use App\Models\Borrow;
 use App\Models\Complaint;
@@ -32,6 +34,12 @@ use Inertia\Inertia;
 |--------------------------------------------------------------------------
 */
 Route::get('/', [ArticleController::class, 'welcome'])->name('home');
+Route::get('/repository-works', [RepositoryWorkController::class, 'index'])->name('repository-works.index');
+Route::get('/repository-works/{work}/read', [RepositoryWorkController::class, 'read'])
+    ->middleware('auth')
+    ->name('repository-works.read');
+Route::middleware('auth')->get('/repository-works/{work}', [RepositoryWorkController::class, 'show'])
+    ->name('repository-works.show');
 
 // Waiting page for unapproved accounts
 Route::middleware(['auth', 'pending'])->get('/waiting', [WaitingController::class, 'index'])->name('waiting');
@@ -136,6 +144,12 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     // Late Return Actions (Admin)
     Route::post('/late-returns/{borrow}/additional-fine', [AdminController::class, 'addAdditionalFine'])->name('late-returns.additional-fine');
     Route::post('/late-returns/{borrow}/resolve', [AdminController::class, 'resolveLateReturn'])->name('late-returns.resolve');
+
+    // Repository works
+    Route::get('/repository-works', [AdminRepositoryWorkController::class, 'index'])->name('repository-works.index');
+    Route::get('/repository-works/{work}', [AdminRepositoryWorkController::class, 'show'])->name('repository-works.show');
+    Route::post('/repository-works/{work}/approve', [AdminRepositoryWorkController::class, 'approve'])->name('repository-works.approve');
+    Route::post('/repository-works/{work}/reject', [AdminRepositoryWorkController::class, 'reject'])->name('repository-works.reject');
     
     // Notifications
     Route::post('/notifications/send-late-reminder/{user}', [AdminController::class, 'sendLateReminder'])->name('notifications.send-late');
@@ -200,6 +214,7 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::put('/events/{literacyEvent}', [LiteracyEventController::class, 'adminUpdate'])->name('events.update');
     Route::delete('/events/{literacyEvent}', [LiteracyEventController::class, 'adminDestroy'])->name('events.destroy');
     Route::post('/events/{literacyEvent}/winner/{user}', [LiteracyEventController::class, 'chooseWinner'])->name('events.winner');
+    Route::post('/events/{literacyEvent}/works/{work}/winner', [LiteracyEventController::class, 'chooseRepositoryWorkWinner'])->name('events.works.winner');
     Route::get('/events/{literacyEvent}/submissions/{participant}', [LiteracyEventController::class, 'viewSubmission'])->name('events.submissions.show');
     
     // System Parameters
@@ -286,6 +301,12 @@ Route::middleware(['auth', 'verified', 'petugas'])->prefix('petugas')->name('pet
 |--------------------------------------------------------------------------
 */
 Route::middleware(['auth', 'verified', 'approved'])->group(function () {
+    Route::post('/repository-works', [RepositoryWorkController::class, 'store'])->name('repository-works.store');
+    Route::post('/repository-works/{work}/ratings', [RepositoryWorkController::class, 'rate'])->name('repository-works.ratings.store');
+    Route::delete('/repository-works/{work}', [RepositoryWorkController::class, 'destroy'])->name('repository-works.destroy');
+
+    Route::get('/services', fn () => Inertia::render('User/Services'))->name('services');
+    Route::get('/help', fn () => Inertia::render('User/Help'))->name('help');
     
     // Dashboard
     Route::get('/dashboard', function () {

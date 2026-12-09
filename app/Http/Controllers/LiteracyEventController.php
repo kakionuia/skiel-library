@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\LiteracyEvent;
 use App\Models\LiteracyEventParticipant;
+use App\Models\RepositoryWork;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -59,11 +60,26 @@ class LiteracyEventController extends Controller
 
     public function adminShow(LiteracyEvent $literacyEvent)
     {
-        $literacyEvent->load(['winner:id,name,profile_photo_path']);
+        $literacyEvent->load([
+            'winner:id,name,profile_photo_path',
+            'winningWork:id,title,author_name',
+        ]);
+
+        $repositoryWorks = collect();
+        if ($literacyEvent->category === 'karya') {
+            $repositoryWorks = RepositoryWork::query()
+                ->with('user:id,name,email')
+                ->where('status', 'published')
+                ->whereDate('created_at', '>=', $literacyEvent->starts_at)
+                ->whereDate('created_at', '<=', $literacyEvent->ends_at)
+                ->latest()
+                ->get();
+        }
 
         return Inertia::render('Admin/Events/Show', [
             'event' => $literacyEvent,
             'participants' => $this->eventParticipants($literacyEvent),
+            'repositoryWorks' => $repositoryWorks,
             'pointPerBook' => self::POINT_PER_BOOK,
         ]);
     }
@@ -115,6 +131,8 @@ class LiteracyEventController extends Controller
 
     public function chooseWinner(LiteracyEvent $literacyEvent, User $user)
     {
+        abort_unless($literacyEvent->category === 'point', 404);
+
         $participant = $literacyEvent->participants()->where('user_id', $user->id)->firstOrFail();
 
         DB::transaction(function () use ($literacyEvent, $participant, $user) {
@@ -128,6 +146,34 @@ class LiteracyEventController extends Controller
         });
 
         return back()->with('success', 'Pemenang event berhasil ditentukan.');
+    }
+
+    public function chooseRepositoryWorkWinner(LiteracyEvent $literacyEvent, RepositoryWork $work)
+    {
+        DB::transaction(function () use ($literacyEvent, $work) {
+            $event = LiteracyEvent::query()
+                ->lockForUpdate()
+                ->findOrFail($literacyEvent->id);
+
+            abort_unless($event->category === 'karya', 404);
+            abort_unless($event->is_running && !$event->winner_user_id, 409, 'Event sudah berakhir atau pemenangnya sudah ditentukan.');
+
+            $eligibleWork = RepositoryWork::query()
+                ->whereKey($work->id)
+                ->where('status', 'published')
+                ->whereDate('created_at', '>=', $event->starts_at)
+                ->whereDate('created_at', '<=', $event->ends_at)
+                ->firstOrFail();
+
+            $event->update([
+                'winner_user_id' => $eligibleWork->user_id,
+                'winner_work_id' => $eligibleWork->id,
+                'status' => 'ended',
+                'ended_at' => now(),
+            ]);
+        });
+
+        return back()->with('success', 'Pemenang event karya berhasil ditentukan dan event telah berakhir.');
     }
 
     public function viewSubmission(LiteracyEvent $literacyEvent, LiteracyEventParticipant $participant)

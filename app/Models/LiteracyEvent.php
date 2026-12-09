@@ -18,6 +18,7 @@ class LiteracyEvent extends Model
         'image_path',
         'status',
         'winner_user_id',
+        'winner_work_id',
         'ended_at',
         'created_by',
     ];
@@ -43,6 +44,11 @@ class LiteracyEvent extends Model
     public function winner()
     {
         return $this->belongsTo(User::class, 'winner_user_id');
+    }
+
+    public function winningWork()
+    {
+        return $this->belongsTo(RepositoryWork::class, 'winner_work_id');
     }
 
     public function creator()

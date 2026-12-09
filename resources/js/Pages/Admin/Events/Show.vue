@@ -12,6 +12,7 @@
           <div>
             <p class="text-xs font-black uppercase tracking-wider text-orange-500">Pemenang</p>
             <p class="font-black text-slate-950">{{ event.winner.name }}</p>
+            <p v-if="event.winning_work" class="text-xs font-semibold text-slate-600">{{ event.winning_work.title }}</p>
           </div>
         </div>
       </div>
@@ -109,6 +110,7 @@
                         Lihat Karya
                       </a>
                       <button
+                        v-if="event.category === 'point'"
                         @click="chooseWinner(participant)"
                         :disabled="Boolean(event.winner_user_id)"
                         class="rounded-lg bg-orange-500 px-3 py-2 text-xs font-black text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-slate-300"
@@ -121,6 +123,46 @@
               </tbody>
             </table>
           </div>
+
+          <section v-if="event.category === 'karya'" class="mt-8 border-t border-slate-100 pt-6">
+            <div class="mb-4">
+              <h2 class="text-lg font-black text-slate-950">Karya terbit yang masuk selama event</h2>
+              <p class="mt-1 text-sm font-medium text-slate-500">Pilih satu karya dari repositori untuk menetapkan pengarang sebagai pemenang. Event akan berakhir setelah pemenang dipilih.</p>
+            </div>
+
+            <div v-if="repositoryWorks.length" class="grid gap-4 xl:grid-cols-2">
+              <article v-for="work in repositoryWorks" :key="work.id" class="flex gap-4 rounded-2xl border border-slate-100 bg-white p-4">
+                <img
+                  :src="work.cover_url || fallbackCover(work.title)"
+                  :alt="`Cover ${work.title}`"
+                  class="h-32 w-24 shrink-0 rounded-xl bg-orange-50 object-cover"
+                >
+                <div class="flex min-w-0 flex-1 flex-col">
+                  <p class="text-[10px] font-black uppercase tracking-wider text-orange-600">{{ work.genre }}</p>
+                  <h3 class="mt-1 line-clamp-2 font-black text-slate-900">{{ work.title }}</h3>
+                  <p class="mt-1 text-xs text-slate-500">{{ work.author_name }} · {{ work.user?.email }}</p>
+                  <div class="mt-auto flex flex-wrap items-center gap-2 pt-3">
+                    <a :href="route('repository-works.read', work.id)" target="_blank" rel="noopener" class="rounded-lg bg-slate-100 px-3 py-2 text-xs font-black text-slate-700 hover:bg-slate-200">
+                      Buka PDF
+                    </a>
+                    <span v-if="event.winner_work_id === work.id" class="rounded-lg bg-amber-100 px-3 py-2 text-xs font-black text-amber-800">Pemenang</span>
+                    <button
+                      v-else-if="!event.winner_user_id"
+                      type="button"
+                      :disabled="!event.is_running"
+                      @click="chooseWorkWinner(work)"
+                      class="rounded-lg bg-orange-500 px-3 py-2 text-xs font-black text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-slate-300"
+                    >
+                      Tetapkan sebagai pemenang
+                    </button>
+                  </div>
+                </div>
+              </article>
+            </div>
+            <div v-else class="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-7 text-center">
+              <p class="font-bold text-slate-600">Belum ada karya terbit yang diajukan pada periode event ini.</p>
+            </div>
+          </section>
         </section>
       </div>
     </div>
@@ -135,6 +177,7 @@ import AdminLayout from '@/Layouts/AdminLayout.vue';
 const props = defineProps({
   event: { type: Object, required: true },
   participants: { type: Array, default: () => [] },
+  repositoryWorks: { type: Array, default: () => [] },
   pointPerBook: { type: Number, default: 10 },
 });
 
@@ -179,9 +222,29 @@ async function chooseWinner(participant) {
   }
 }
 
+async function chooseWorkWinner(work) {
+  const result = await Swal.fire({
+    title: 'Tetapkan pemenang event?',
+    text: `${work.author_name} akan menang dengan karya "${work.title}". Event akan langsung berakhir.`,
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonColor: '#f97316',
+    cancelButtonText: 'Batal',
+    confirmButtonText: 'Tetapkan pemenang',
+  });
+
+  if (result.isConfirmed) {
+    router.post(route('admin.events.works.winner', [props.event.id, work.id]), {}, { preserveScroll: true });
+  }
+}
+
 function avatarFor(user) {
   return user?.profile_photo_url
     || (user?.profile_photo_path ? `/storage/${user.profile_photo_path}` : `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name || 'User')}&background=f97316&color=fff`);
+}
+
+function fallbackCover(title) {
+  return `https://placehold.co/400x600/E67E22/white?text=${encodeURIComponent(title || 'Karya')}`;
 }
 
 function formatDate(date) {
